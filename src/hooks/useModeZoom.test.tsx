@@ -47,7 +47,6 @@ describe('useModeZoom', () => {
     const { rerender, result } = renderModeZoom('flocking', 13);
 
     act(() => result.current.recordZoom(16));
-    expect(result.current.zoom).toBe(16);
 
     rerender({ id: 'pattern', fallback: undefined });
     expect(result.current.zoom).toBeUndefined();
@@ -87,6 +86,24 @@ describe('useModeZoom', () => {
 
     expect(writes).not.toHaveBeenCalled();
     writes.mockRestore();
+  });
+
+  // Recording happens on every zoom step; as React state it re-rendered the
+  // whole app each time, which is what made zooming stall.
+  it('records without re-rendering', () => {
+    let renders = 0;
+    const { result } = renderHook(() => {
+      renders++;
+
+      return useModeZoom('flocking', 13);
+    });
+    const before = renders;
+
+    act(() => result.current.recordZoom(16));
+    act(() => result.current.recordZoom(17));
+
+    expect(renders).toBe(before);
+    expect(read()).toEqual({ flocking: 17 });
   });
 
   it('reads a stored zoom written before this session', () => {

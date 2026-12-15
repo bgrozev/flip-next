@@ -1,4 +1,3 @@
-import { useLocalStorageState } from '@toolpad/core/useLocalStorageState';
 import { useCallback, useMemo } from 'react';
 
 import { SCHEMA_VERSION } from '../core/model';
@@ -50,30 +49,48 @@ export interface UseModeZoomResult {
   recordZoom: (zoom: number) => void;
 }
 
+const KEY = 'flip.map.zoomByMode';
+const codec = createVersionedCodec(SCHEMA_VERSION, migrateZoomByMode);
+
+function readZoomByMode(): Record<string, number> {
+  try {
+    const raw = window.localStorage.getItem(KEY);
+
+    return raw === null ? {} : codec.parse(raw);
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Deliberately NOT React state. The zoom is recorded every time the map
+ * settles, and as state each record re-rendered the whole app — every
+ * panel and every map layer — once per zoom step, which is what made
+ * zooming stall. Nothing on screen needs it: the map already shows the zoom
+ * it just reported. It only matters the next time a mode opens, so it is
+ * read then.
+ */
 export function useModeZoom(modeId: ModeId, defaultZoom?: number): UseModeZoomResult {
-  const [storedZoomByMode, setStoredZoomByMode] = useLocalStorageState<Record<string, number>>(
-    'flip.map.zoomByMode',
-    {},
-    { codec: createVersionedCodec(SCHEMA_VERSION, migrateZoomByMode) }
-  );
-  const zoomByMode = useMemo(() => storedZoomByMode ?? {}, [storedZoomByMode]);
+  const zoom = useMemo(() => readZoomByMode()[modeId] ?? defaultZoom, [modeId, defaultZoom]);
 
   const recordZoom = useCallback(
-    (zoom: number) => {
+    (next: number) => {
+      const zoomByMode = readZoomByMode();
+
       // The map reports its zoom on load as well as after a gesture, so this
-      // arrives with an unchanged value on every mode switch. The check has to
-      // be HERE rather than in an updater returning the previous object:
-      // `useLocalStorageState` encodes and writes whatever it is handed, so a
-      // no-op update still hits localStorage and still notifies every
-      // subscriber of the key.
-      if (zoomByMode[modeId] === zoom) {
+      // arrives with an unchanged value on every mode switch.
+      if (zoomByMode[modeId] === next) {
         return;
       }
 
-      setStoredZoomByMode({ ...zoomByMode, [modeId]: zoom });
+      try {
+        window.localStorage.setItem(KEY, codec.stringify({ ...zoomByMode, [modeId]: next }));
+      } catch {
+        // Storage full or blocked: the zoom just is not remembered.
+      }
     },
-    [modeId, zoomByMode, setStoredZoomByMode]
+    [modeId]
   );
 
-  return { zoom: zoomByMode[modeId] ?? defaultZoom, recordZoom };
+  return { zoom, recordZoom };
 }
