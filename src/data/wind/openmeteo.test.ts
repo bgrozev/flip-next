@@ -4,6 +4,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import { SOURCE_OPEN_METEO } from '../../core/wind';
 import {
   fetchOpenMeteo,
+  fetchOpenMeteoAt,
   fetchOpenMeteoComparison,
   openMeteoSource,
   prefetchedWindowHours,
@@ -355,5 +356,51 @@ describe('fetchOpenMeteo', () => {
       expect(profile.winds[0].altFt).toBeCloseTo(10 * 3.28084, 0);
       expect(profile.winds.every(r => Number.isFinite(r.speedKts))).toBe(true);
     });
+  });
+});
+
+describe('fetchOpenMeteoAt', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('asks the live endpoint for a recent day, at the nearest hour', async () => {
+    const fetchMock = mockFetch(0, gfsResponse(24));
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    const profile = await fetchOpenMeteoAt(POINT, new Date('2026-07-14T05:40:00Z'), {
+      elevationFt: 0,
+      now: new Date('2026-07-20T00:00:00Z')
+    });
+    const url = String(fetchMock.mock.calls[0][0]);
+
+    expect(url).toContain('https://api.open-meteo.com/v1/forecast');
+    expect(url).toContain('start_date=2026-07-14&end_date=2026-07-14');
+    // Hour 6 is nearest 05:40; the 10 m wind is 5 + hour
+    expect(profile.validTime?.toISOString()).toBe('2026-07-14T06:00:00.000Z');
+    expect(profile.winds[0].speedKts).toBe(11);
+  });
+
+  it('asks the archive for an old day, and skips the elevation lookup', async () => {
+    const fetchMock = mockFetch(0, gfsResponse(24));
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    await fetchOpenMeteoAt(POINT, new Date('2026-07-14T05:40:00Z'), {
+      elevationFt: 100,
+      now: new Date('2026-12-14T00:00:00Z')
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0][0]))
+      .toContain('https://historical-forecast-api.open-meteo.com/v1/forecast');
+  });
+
+  it('fails clearly when the day has no data', async () => {
+    vi.stubGlobal('fetch', mockFetch(0, { hourly: { time: [] } }));
+
+    await expect(fetchOpenMeteoAt(POINT, new Date('2026-07-14T05:40:00Z'), { elevationFt: 0 }))
+      .rejects.toThrow('No archived winds');
   });
 });

@@ -348,10 +348,64 @@ export interface RecentPlace {
 }
 
 /** A manoeuvre track saved by the user ("My tracks"); keyed by name. */
+/** One GNSS fix from a FlySight 2 track, with every column kept. */
+export interface GnssRow {
+  /** Epoch ms. */
+  time: number;
+  lat: number;
+  lon: number;
+  /** Altitude above mean sea level, metres (as FlySight records it). */
+  hMSL: number;
+  /** Velocity north/east/down, m/s — what vertical speed and glide need. */
+  velN?: number;
+  velE?: number;
+  velD?: number;
+  /** Horizontal / vertical / speed accuracy estimates. */
+  hAcc?: number;
+  vAcc?: number;
+  sAcc?: number;
+  /** Satellites used. */
+  numSV?: number;
+}
+
+/** Where the wind taken out of an imported track came from. */
+export type TrackWindKind = 'archive' | 'climb' | 'manual' | 'none';
+
+export interface TrackImportSource {
+  fileName?: string;
+  /** Epoch ms of the import. */
+  importedAt: number;
+  /**
+   * The fixes the turn was chosen from: canopy flight up to a few seconds
+   * after touchdown, accuracy columns dropped. Not the whole file — a
+   * session holds the climb and the ride home, megabytes of them.
+   */
+  rows: GnssRow[];
+  /** The turn, as indices into `rows`. */
+  startIndex: number;
+  endIndex: number;
+  mirror: boolean;
+  /** The wind that was removed, exactly as removed. */
+  wind: {
+    kind: TrackWindKind;
+    rows: IWindRow[];
+    /** For the archive: the hour and model it was read for. */
+    validTime?: number;
+    model?: string;
+  };
+}
+
 export interface StoredTrack {
   name: string;
   description: string;
   track: FlightPath;
+  /**
+   * What the track was made from, when it was imported from a recording:
+   * enough to open the import again and re-trim it or change the wind.
+   * Absent for a track saved from the planner, and for every track stored
+   * before imports kept their source.
+   */
+  source?: TrackImportSource;
 }
 
 // Course types

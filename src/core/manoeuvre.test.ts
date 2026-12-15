@@ -462,7 +462,60 @@ describe('manoeuvreBounds', () => {
   });
 });
 
+/**
+ * A path flown step by step: each step a heading, a speed and a duration,
+ * starting at time 0. Points carry their times, as recorded tracks do.
+ */
+function flownPath(steps: { heading: number; kts: number; s: number }[]): FlightPath {
+  let at = turf.point([-82, 28]);
+  let time = 0;
+  const path: FlightPath = [turf.point(at.geometry.coordinates, { time: 0, alt: 0, pom: 0 }) as FlightPoint];
+
+  steps.forEach(({ heading, kts, s }) => {
+    at = turf.destination(at, kts * 1.68781 * s, heading, { units: 'feet' });
+    time += s * 1000;
+    path.push(turf.point(at.geometry.coordinates, { time, alt: 0, pom: 0 }) as FlightPoint);
+  });
+
+  return path;
+}
+
 describe('describeManoeuvrePath', () => {
+  it('counts the tight loop at the bottom of a steep 630', () => {
+    // 630 left at 5 Hz: 40 kt, 50°/s, except for a second at the bottom of
+    // the dive where it barely moves (4 kt) and swings through 200° — a loop
+    // a couple of feet across, and real rotation
+    const steps: { heading: number; kts: number; s: number }[] = [{ heading: 0, kts: 40, s: 0.2 }];
+    let heading = 0;
+
+    while (heading > -630) {
+      const bottom = heading <= -300 && heading > -500;
+
+      heading = Math.max(-630, heading - (bottom ? 40 : 10));
+      steps.push({ heading, kts: bottom ? 4 : 40, s: 0.2 });
+    }
+    steps.push({ heading: -630, kts: 40, s: 0.2 }, { heading: -630, kts: 40, s: 0.2 });
+
+    expect(describeManoeuvrePath(flownPath(steps))!.rotationDeg).toBeCloseTo(-630, -1);
+  });
+
+  it('is not fooled by a cusp where the path nearly stops and doubles back', () => {
+    // A 270 left at 40 kt, nearly stopping halfway (2 kt) and doubling back
+    // a foot or so: what a steep diving turn can leave once the wind is
+    // taken out of it. The back-and-forth is no rotation
+    const steps: { heading: number; kts: number; s: number }[] = [];
+
+    for (let i = 0; i < 18; i++) {
+      steps.push({ heading: -15 * i, kts: 40, s: 0.3 });
+      if (i === 9) {
+        steps.push({ heading: -15 * i, kts: 2, s: 0.4 }, { heading: -15 * i + 170, kts: 2, s: 0.4 });
+      }
+    }
+    steps.push({ heading: -270, kts: 40, s: 0.3 }, { heading: -270, kts: 40, s: 0.3 });
+
+    expect(describeManoeuvrePath(flownPath(steps))!.rotationDeg).toBeCloseTo(-270, -1);
+  });
+
   it('reads back the rotation and the headings a turn was built from', () => {
     for (const turnDirection of ['left', 'right'] as const) {
       for (const rotationDeg of [90, 135, 270, 450]) {

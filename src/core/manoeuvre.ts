@@ -1,6 +1,6 @@
 import * as turf from '@turf/turf';
 import { FlightPath, FlightPoint, LatLng, ManoeuvreConfig, ManoeuvreParams, Target } from '../types';
-import { cumulativeTurnDeg } from './pathStats';
+import { accumulateTurn } from './turnCount';
 import { mirror, normalizeBearing } from './geometry';
 import { LIMITS, NumericLimits, clampNumber } from './validation';
 
@@ -620,6 +620,10 @@ export interface ManoeuvreDescription {
  * Points are ordered by time, so this does not care whether the caller
  * hands over the app's landing-first order or flight order.
  */
+/** Shortest step `describeManoeuvrePath` measures rotation over. */
+/** Feet per second in a knot. */
+const FEET_PER_S_PER_KT = 1.68781;
+
 export function describeManoeuvrePath(path: FlightPath): ManoeuvreDescription | null {
   if (path.length < 2) {
     return null;
@@ -631,16 +635,44 @@ export function describeManoeuvrePath(path: FlightPath): ManoeuvreDescription | 
     lng: point.geometry.coordinates[0],
     lat: point.geometry.coordinates[1]
   });
-  const turns = cumulativeTurnDeg(
-    flown.map(point => ({ lat: at(point).lat, lng: at(point).lng }))
-  );
+  // Rotation is counted segment by segment, the way the track importer
+  // counts it fix by fix (`accumulateTurn`): the speed of a segment is its
+  // length over its duration, and a recorded diving turn's bottom — where
+  // the canopy barely moves and loops a few feet across — is bridged in the
+  // direction it was turning rather than stepped through. (Reading it over
+  // points 10 ft apart instead erased that loop: a real 630 read as 270.)
+  const headings: number[] = [];
+  const speeds: number[] = [];
+
+  for (let i = 1; i < flown.length; i++) {
+    const feet = turf.distance(flown[i - 1], flown[i], { units: 'feet' });
+
+    if (feet === 0) {
+      continue;
+    }
+
+    const seconds = (flown[i].properties.time - flown[i - 1].properties.time) / 1000;
+
+    headings.push(normalizeBearing(turf.bearing(flown[i - 1], flown[i])));
+    // A path without times (or with two points at one time) is all fast
+    speeds.push(seconds > 0 ? feet / seconds / FEET_PER_S_PER_KT : Infinity);
+  }
+
+  const turns = accumulateTurn(headings, speeds);
+  const entryHeadingDeg = normalizeBearing(turf.bearing(flown[0], flown[1]));
+  const finalHeadingDeg = normalizeBearing(turf.bearing(flown[last - 1], flown[last]));
+  // The count itself, not the end headings' difference rounded to it: a
+  // turn that ends with the velocity reversing through zero points its last
+  // segment backwards, and the count (which does not take the reversal for
+  // rotation) is the one that is right
+  const rotationDeg = turns[turns.length - 1] ?? 0;
 
   return {
     initiation: at(flown[0]),
     landing: at(flown[last]),
-    entryHeadingDeg: normalizeBearing(turf.bearing(flown[0], flown[1])),
-    finalHeadingDeg: normalizeBearing(turf.bearing(flown[last - 1], flown[last])),
-    rotationDeg: turns[last],
+    entryHeadingDeg,
+    finalHeadingDeg,
+    rotationDeg,
     spanFt: turf.distance(flown[0], flown[last], { units: 'feet' }),
     spanBearingDeg: normalizeBearing(turf.bearing(flown[last], flown[0]))
   };

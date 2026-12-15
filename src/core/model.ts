@@ -12,6 +12,7 @@ import {
   CourseParams,
   CourseType,
   CustomLocation,
+  GnssRow,
   LatLng,
   ManoeuvreConfig,
   ManoeuvreParams,
@@ -27,6 +28,8 @@ import {
   Settings,
   Setup,
   StoredTrack,
+  TrackImportSource,
+  TrackWindKind,
   Target
 } from '../types';
 import {
@@ -847,6 +850,82 @@ export function migrateRecentPlaces(raw: unknown): RecentPlace[] {
   return recents.slice(0, MAX_RECENT_PLACES);
 }
 
+const TRACK_WIND_KINDS: readonly TrackWindKind[] = ['archive', 'climb', 'manual', 'none'];
+
+function isNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function migrateGnssRow(raw: unknown): GnssRow | null {
+  if (!isRecord(raw) || !isNumber(raw.time) || !isNumber(raw.lat) || !isNumber(raw.lon) ||
+    !isNumber(raw.hMSL)) {
+    return null;
+  }
+
+  const row: GnssRow = { time: raw.time, lat: raw.lat, lon: raw.lon, hMSL: raw.hMSL };
+
+  (['velN', 'velE', 'velD'] as const).forEach(key => {
+    if (isNumber(raw[key])) {
+      row[key] = raw[key] as number;
+    }
+  });
+
+  return row;
+}
+
+/**
+ * An imported track's source, or undefined when it is missing or unusable.
+ * Damage here costs only the ability to re-edit the import — the track
+ * itself is stored separately and still loads — so anything doubtful is
+ * dropped whole rather than repaired.
+ */
+export function migrateTrackImportSource(raw: unknown): TrackImportSource | undefined {
+  if (!isRecord(raw) || !Array.isArray(raw.rows) || !isRecord(raw.wind)) {
+    return undefined;
+  }
+
+  const rows = raw.rows.map(migrateGnssRow);
+
+  if (rows.length < 2 || rows.some(row => row === null)) {
+    return undefined;
+  }
+
+  const startIndex = raw.startIndex;
+  const endIndex = raw.endIndex;
+
+  if (!Number.isInteger(startIndex) || !Number.isInteger(endIndex) ||
+    (startIndex as number) < 0 || (endIndex as number) >= rows.length ||
+    (startIndex as number) >= (endIndex as number)) {
+    return undefined;
+  }
+
+  const windRows = Array.isArray(raw.wind.rows) ? raw.wind.rows : [];
+  const wind: TrackImportSource['wind'] = {
+    kind: oneOf(raw.wind.kind, TRACK_WIND_KINDS, 'none'),
+    rows: windRows
+      .filter(isRecord)
+      .filter(r => isNumber(r.altFt) && isNumber(r.direction) && isNumber(r.speedKts))
+      .map(r => ({ altFt: r.altFt as number, direction: r.direction as number, speedKts: r.speedKts as number }))
+  };
+
+  if (isNumber(raw.wind.validTime)) {
+    wind.validTime = raw.wind.validTime;
+  }
+  if (typeof raw.wind.model === 'string') {
+    wind.model = raw.wind.model;
+  }
+
+  return {
+    ...(typeof raw.fileName === 'string' ? { fileName: raw.fileName } : {}),
+    importedAt: finiteNumber(raw.importedAt, 0),
+    rows: rows as GnssRow[],
+    startIndex: startIndex as number,
+    endIndex: endIndex as number,
+    mirror: booleanOr(raw.mirror, false),
+    wind
+  };
+}
+
 export function migrateStoredTracks(raw: unknown): StoredTrack[] {
   if (!Array.isArray(raw)) {
     return [];
@@ -869,10 +948,13 @@ export function migrateStoredTracks(raw: unknown): StoredTrack[] {
       return;
     }
 
+    const source = migrateTrackImportSource(entry.source);
+
     tracks.push({
       name: entry.name,
       description: stringOr(entry.description, ''),
-      track
+      track,
+      ...(source ? { source } : {})
     });
   });
 

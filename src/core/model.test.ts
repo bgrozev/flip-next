@@ -25,6 +25,7 @@ import {
   migrateSetups,
   migrateSettings,
   migrateStoredTracks,
+  migrateTrackImportSource,
   migrateStoredWinds,
   migrateTarget,
   migrateTargetsByMode,
@@ -1031,5 +1032,54 @@ describe('migrateRiskAcceptance', () => {
     expect(migrateRiskAcceptance({ at: '2026-09-08T12:00:00.000Z' })).toBeNull();
     expect(migrateRiskAcceptance({ version: 0, at: 'x' })).toBeNull();
     expect(migrateRiskAcceptance({ version: NaN, at: 'x' })).toBeNull();
+  });
+});
+
+describe('migrateTrackImportSource', () => {
+  const row = (i: number) => ({ time: i * 200, lat: 28, lon: -82, hMSL: 100 + i, velN: 1, velE: 2, velD: 3 });
+  const valid = {
+    fileName: 'TRACK.CSV',
+    importedAt: 5,
+    rows: [row(0), row(1), row(2)],
+    startIndex: 0,
+    endIndex: 2,
+    mirror: true,
+    wind: { kind: 'archive', rows: [{ altFt: 0, direction: 90, speedKts: 5 }], validTime: 7, model: 'gfs_seamless' }
+  };
+
+  it('keeps a valid source', () => {
+    expect(migrateTrackImportSource(valid)).toEqual(valid);
+  });
+
+  it.each(GARBAGE.map(g => [g]))('drops %j', raw => {
+    expect(migrateTrackImportSource(raw)).toBeUndefined();
+  });
+
+  it('drops a source whose indices do not fit its rows', () => {
+    expect(migrateTrackImportSource({ ...valid, endIndex: 3 })).toBeUndefined();
+    expect(migrateTrackImportSource({ ...valid, startIndex: 2 })).toBeUndefined();
+  });
+
+  it('drops a source with a damaged fix', () => {
+    expect(migrateTrackImportSource({ ...valid, rows: [row(0), { lat: 1 }, row(2)] })).toBeUndefined();
+  });
+
+  it('defaults an unknown wind kind to none and drops bad wind rows', () => {
+    const result = migrateTrackImportSource({
+      ...valid,
+      wind: { kind: 'guess', rows: [{ altFt: 'x' }, { altFt: 0, direction: 1, speedKts: 2 }] }
+    });
+
+    expect(result?.wind).toEqual({ kind: 'none', rows: [{ altFt: 0, direction: 1, speedKts: 2 }] });
+  });
+
+  it('rides along on a stored track, and a damaged one does not cost the track', () => {
+    const point = { lat: 28.2, lng: -82.1, alt: 500, time: 0, pom: 0 };
+    const [kept] = migrateStoredTracks([{ name: 'a', description: '', track: [point], source: valid }]);
+    const [damaged] = migrateStoredTracks([{ name: 'a', description: '', track: [point], source: { rows: 1 } }]);
+
+    expect(kept.source).toEqual(valid);
+    expect(damaged.track).toHaveLength(1);
+    expect(damaged).not.toHaveProperty('source');
   });
 });

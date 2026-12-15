@@ -174,6 +174,19 @@ and clamps to the same feasible bounds the fields use, one axis at a time.
 The handle withdraws within 26 px of the target's so it never eats its
 drags.
 
+**A recorded turn is imported from the whole jump** (`core/turnImport.ts`,
+`components/trackImport/`, decisions in `docs/track-import.md`). Drop a
+FlySight file: every turn under canopy becomes a candidate, the chosen one is
+trimmed on an altitude/speed chart against three cues (dive begins, heading
+turns, level flight), and its END — back in level flight — counts as the
+landing, which is how a practice turn flown at 3,000 ft becomes usable. The
+wind it was flown in is taken out (`removeWind` is `addWind` with every
+direction reversed) using the archived forecast for that hour
+(`fetchOpenMeteoAt`), winds measured on the climb (`core/climbWind.ts`), a
+typed wind, or none — never by reading the canopy turn itself, whose airspeed
+changes through the dive. The saved track keeps its `source` (canopy-flight
+fixes, trim, wind removed) so it can be re-trimmed later.
+
 `describeManoeuvrePath` measures all of this back OFF a path, so recorded
 tracks and samples are described the same way. `ManoeuvreHintLayer` draws
 the entry arrow and rotation (`showManoeuvreHint`) and the final approach

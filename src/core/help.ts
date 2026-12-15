@@ -131,7 +131,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         kind: 'terms',
         items: [
           { term: 'Parameters', text: 'Describe the turn numerically: how much altitude it uses, how long it takes, how far it displaces you sideways and forwards, and which way it turns.' },
-          { term: 'Track', text: 'Use a real GPS track you flew, so the plan matches what you actually do.' },
+          { term: 'Track', text: 'Use a real GPS track you flew, so the plan matches what you actually do. Drop in a whole FlySight jump: FliP finds the turns in it, at any altitude, lets you trim the one you want, and takes out the wind it was flown in. A turn flown up high is replayed as if its end — back in level flight — were the landing. Edit, under a saved track, opens the import again.' },
           { term: 'Samples', text: 'Use one of the built-in example turns when you have no track of your own.' },
           { term: 'Initiation altitude', text: 'Raises or lowers the altitude the turn begins at, without changing its shape. Applies to tracks and samples.' }
         ]

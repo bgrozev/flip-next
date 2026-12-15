@@ -261,6 +261,81 @@ export async function fetchOpenMeteoComparison(
   return buildProfile(window, index);
 }
 
+function hourlyQuery(): string {
+  let query = '';
+
+  hPas.forEach(hPa => {
+    query += `&hourly=wind_speed_${hPa}hPa`;
+    query += `&hourly=wind_direction_${hPa}hPa`;
+    query += `&hourly=geopotential_height_${hPa}hPa`;
+  });
+  query += '&hourly=wind_speed_10m&hourly=wind_direction_10m';
+  query += '&hourly=wind_speed_80m&hourly=wind_direction_80m';
+  query += '&hourly=temperature_2m&hourly=relative_humidity_2m';
+  query += '&wind_speed_unit=kn';
+
+  return query;
+}
+
+/**
+ * How far back the live forecast endpoint serves past days. Older than this,
+ * the historical-forecast endpoint (an archive of the same models' runs,
+ * back to 2022) is asked instead.
+ */
+const LIVE_ENDPOINT_PAST_DAYS = 60;
+const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * The winds aloft as the models had them at a moment in the PAST — what a
+ * recorded jump was flown in. Same levels and the same profile shape as
+ * `fetchOpenMeteo`, at the hour nearest `at`.
+ *
+ * Bypasses the prefetch cache entirely: that window belongs to the planner's
+ * "now", and an import must not evict it.
+ *
+ * `elevationFt` is the ground the heights are measured from. A track knows
+ * where it landed, so the importer passes that rather than asking the
+ * elevation service for a number that disagrees with its own altitudes.
+ */
+export async function fetchOpenMeteoAt(
+  point: LatLng,
+  at: Date,
+  opts: { model?: string; elevationFt?: number; signal?: AbortSignal; now?: Date } = {}
+): Promise<WindProfile> {
+  const { model = DEFAULT_WIND_MODEL, signal, now = new Date() } = opts;
+  const elevationFt = opts.elevationFt ?? await fetchElevationFt(point, signal);
+  const day = at.toISOString().slice(0, 10);
+  const archive = now.getTime() - at.getTime() > LIVE_ENDPOINT_PAST_DAYS * DAY_MS;
+  const host = archive
+    ? 'https://historical-forecast-api.open-meteo.com/v1/forecast'
+    : 'https://api.open-meteo.com/v1/forecast';
+  const url = `${host}?latitude=${point.lat}&longitude=${point.lng}&models=${model}` +
+    `&start_date=${day}&end_date=${day}${hourlyQuery()}`;
+
+  console.log(`Fetching historic open-meteo from ${url}`);
+
+  const response: OpenMeteoResponse = await fetch(url, { signal }).then(d => d.json());
+
+  if (!response.hourly?.time?.length) {
+    throw new Error('No archived winds for that day');
+  }
+
+  const window: PrefetchedWindow = {
+    location: point,
+    model,
+    fetchedAt: Date.now(),
+    elevationFt,
+    hourly: response.hourly
+  };
+  const base = new Date(`${response.hourly.time[0]}Z`).getTime();
+  const index = Math.min(
+    response.hourly.time.length - 1,
+    Math.max(0, Math.round((at.getTime() - base) / HOUR_MS))
+  );
+
+  return buildProfile(window, index);
+}
+
 function fetchWindow(
   point: LatLng,
   forecastHours: number,
@@ -270,16 +345,7 @@ function fetchWindow(
   let url = `https://api.open-meteo.com/v1/forecast?latitude=${point.lat}&longitude=${point.lng}`;
 
   url += `&models=${model}`;
-
-  hPas.forEach(hPa => {
-    url += `&hourly=wind_speed_${hPa}hPa`;
-    url += `&hourly=wind_direction_${hPa}hPa`;
-    url += `&hourly=geopotential_height_${hPa}hPa`;
-  });
-  url += '&hourly=wind_speed_10m&hourly=wind_direction_10m';
-  url += '&hourly=wind_speed_80m&hourly=wind_direction_80m';
-  url += '&hourly=temperature_2m&hourly=relative_humidity_2m';
-  url += '&wind_speed_unit=kn';
+  url += hourlyQuery();
   url += `&forecast_hours=${forecastHours}`;
 
   console.log(`Fetching open-meteo from ${url}`);
