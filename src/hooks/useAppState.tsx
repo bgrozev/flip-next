@@ -8,7 +8,9 @@ import {
   DEFAULT_PATTERN_PARAMS,
   DEFAULT_SETTINGS,
   DEFAULT_TARGET,
+  ROTATION_DEFAULTS,
   SCHEMA_VERSION,
+  TurnSetup,
   migrateFlockingParams,
   migrateManoeuvreConfig,
   migratePatternParams,
@@ -18,6 +20,7 @@ import {
   migrateTargetsByMode,
   migrateTargetsByPlace,
   migrateTouchedSettings,
+  migrateTurnMemory,
   seedTouchedSettings
 } from '../core/model';
 import { FlockingParams } from '../core/flocking';
@@ -155,6 +158,11 @@ function computeManoeuvre(config: ManoeuvreConfig): FlightPath {
 
 // Context value type
 interface AppStateContextValue {
+  /**
+   * How this rotation was last set up, else how its sample flew it, else
+   * undefined (keep the numbers you have).
+   */
+  recallTurn: (rotationDeg: number) => TurnSetup | undefined;
   // Derived paths (for rendering)
   manoeuvre: FlightPath;
 
@@ -228,6 +236,15 @@ export function AppStateProvider({ children }: AppStateProviderProps) {
       { codec: createVersionedCodec(SCHEMA_VERSION, migrateManoeuvreConfig) }
     );
   const manoeuvreConfig = storedManoeuvreConfig ?? DEFAULT_MANOEUVRE_CONFIG;
+
+  // How the user last set up each rotation, so switching from a 270 to a
+  // 450 and back brings back the 270 they had, not the 450's numbers.
+  const [storedTurnMemory, setStoredTurnMemory] = useLocalStorageState<Record<string, TurnSetup>>(
+    'flip.manoeuvre.byRotation',
+    {},
+    { codec: createVersionedCodec(SCHEMA_VERSION, migrateTurnMemory) }
+  );
+  const turnMemory = useMemo(() => storedTurnMemory ?? {}, [storedTurnMemory]);
 
   // Target state
   const [storedTarget, setStoredTarget] = useLocalStorageState<Target>(
@@ -348,8 +365,35 @@ export function AppStateProvider({ children }: AppStateProviderProps) {
   const manoeuvre = useMemo(() => computeManoeuvre(manoeuvreConfig), [manoeuvreConfig]);
 
   const setManoeuvreConfig = useCallback(
-    (value: ManoeuvreConfig) => setStoredManoeuvreConfig(value),
-    [setStoredManoeuvreConfig]
+    (value: ManoeuvreConfig) => {
+      setStoredManoeuvreConfig(value);
+
+      // Every way a turn gets set up (fields, the map handle, a setup)
+      // comes through here, so this is where it is remembered. Skipped when
+      // nothing changed: the storage hook writes whatever it is handed.
+      const params = value.type === 'parameters' ? value.params : undefined;
+
+      if (params) {
+        const setup: TurnSetup = {
+          altitudeFt: params.altitudeFt,
+          depthFt: params.depthFt,
+          offsetFt: params.offsetFt,
+          duration: params.duration
+        };
+        const key = String(params.rotationDeg);
+
+        if (JSON.stringify(turnMemory[key]) !== JSON.stringify(setup)) {
+          setStoredTurnMemory({ ...turnMemory, [key]: setup });
+        }
+      }
+    },
+    [setStoredManoeuvreConfig, setStoredTurnMemory, turnMemory]
+  );
+
+  const recallTurn = useCallback(
+    (rotationDeg: number): TurnSetup | undefined =>
+      turnMemory[String(rotationDeg)] ?? ROTATION_DEFAULTS[rotationDeg],
+    [turnMemory]
   );
 
   const setPatternParams = useCallback(
@@ -599,6 +643,7 @@ export function AppStateProvider({ children }: AppStateProviderProps) {
       selectedCourseId,
       activePlaceId,
       setManoeuvreConfig,
+      recallTurn,
       setPatternParams,
       patternParamsForMode,
       setPatternParamsForMode,
@@ -624,6 +669,7 @@ export function AppStateProvider({ children }: AppStateProviderProps) {
       selectedCourseId,
       activePlaceId,
       setManoeuvreConfig,
+      recallTurn,
       setPatternParams,
       patternParamsForMode,
       setPatternParamsForMode,

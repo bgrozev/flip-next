@@ -11,6 +11,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { DEFAULT_MANOEUVRE_PARAMS } from '../core/model';
 import { manoeuvreBounds, solveManoeuvre } from '../core/manoeuvre';
 import { useUnits } from '../hooks';
+import { useAppState } from '../hooks/useAppState';
 import { ManoeuvreParams } from '../types';
 import { LIMITS, NumericLimits, clampNumber } from '../core/validation';
 
@@ -33,18 +34,21 @@ export default function ManoeuvreParametersComponent({
   onParamsChange
 }: ManoeuvreParametersComponentProps) {
   const { formatAltitude, parseAltitude, altitudeLabel } = useUnits();
+  const { recallTurn } = useAppState();
 
   const change = <K extends keyof ManoeuvreParams>(key: K, value: ManoeuvreParams[K]) => {
     onParamsChange({ ...params, [key]: value });
   };
 
   /**
-   * Changing the rotation moves the goalposts: a depth a 270 was happy with
-   * may be one a 90 cannot start from. Pull both into the new turn's range
-   * rather than leaving numbers the map has to disagree with.
+   * Changing the rotation moves the goalposts: a 270 and a 450 start in very
+   * different places. The new rotation comes back as the user last set it
+   * up, else as its sample flew it; a rotation with neither keeps the
+   * numbers it had. Either way they are pulled into the new turn's range
+   * rather than left for the map to disagree with.
    */
   const changeRotation = (rotationDeg: number) => {
-    const next = { ...params, rotationDeg };
+    const next = { ...params, rotationDeg, ...recallTurn(rotationDeg) };
     const allowed = manoeuvreBounds(next);
 
     onParamsChange({

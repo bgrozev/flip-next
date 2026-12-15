@@ -144,6 +144,12 @@ altitude is linear in time, so the drift integral is shape-independent, but
 `addWind` sums over the segments it is handed and geometric sampling put
 those at shape-dependent times.
 
+**Each rotation remembers its own setup** (`flip.manoeuvre.byRotation`,
+recorded in `setManoeuvreConfig`, so fields, the map handle and setups all
+count). Switching rotation in the panel restores it, else
+`ROTATION_DEFAULTS` (each sample as flown, pinned by a test), else keeps
+the numbers. The default turn is the 270 sample's.
+
 Not every setup can be drawn, and the fields say so rather than letting the
 map disagree with them: `manoeuvreBounds` bisects on `reaches` to find the
 feasible depth and offset range (each with the rest of the turn held where

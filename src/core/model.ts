@@ -97,16 +97,30 @@ export const DEFAULT_PATTERN_PARAMS: PatternParams = {
   ]
 };
 
-// A left 90. The initiation altitude is deliberately high for a 90 — it
-// makes the manoeuvre obvious on the map on a first run, rather than a
-// detail the user has to go looking for.
+/** The part of a turn that depends on how far round it goes. */
+export type TurnSetup = Pick<ManoeuvreParams, 'altitudeFt' | 'depthFt' | 'offsetFt' | 'duration'>;
+
+/**
+ * Where each turn the sample library holds starts, as that sample flew it
+ * (rounded to 10 ft and 0.1 s). A 270 and a 450 start in very different
+ * places, so switching between them has to move the start too; these are
+ * what a rotation opens with until the user has set it up themselves. A
+ * test pins them to the samples, so the sample-shaped drawing fits them
+ * without stretching.
+ */
+export const ROTATION_DEFAULTS: Readonly<Record<number, TurnSetup>> = {
+  90: { altitudeFt: 470, depthFt: 370, offsetFt: 480, duration: 10.8 },
+  270: { altitudeFt: 800, depthFt: 120, offsetFt: -320, duration: 15.2 },
+  450: { altitudeFt: 1100, depthFt: 520, offsetFt: 600, duration: 19 },
+  630: { altitudeFt: 1320, depthFt: -80, offsetFt: -210, duration: 15.6 },
+  810: { altitudeFt: 1540, depthFt: 580, offsetFt: 240, duration: 16.2 }
+};
+
+// A left 270, set up as the 270 sample flew it.
 export const DEFAULT_MANOEUVRE_PARAMS: ManoeuvreParams = {
   turnDirection: 'left',
   rotationDeg: 270,
-  altitudeFt: 900,
-  depthFt: 300,
-  offsetFt: -300,
-  duration: 8
+  ...ROTATION_DEFAULTS[270]
 };
 
 // Carries its params: a 'parameters' config without them describes no turn
@@ -188,6 +202,39 @@ function finiteNumber(value: unknown, fallback: number): number {
 
 function limitedNumber(value: unknown, fallback: number, limits: NumericLimits): number {
   return clampNumber(finiteNumber(value, fallback), limits.min, limits.max);
+}
+
+/**
+ * The turn setups the user has made, keyed by rotation (degrees). Junk
+ * entries are dropped rather than repaired: a rotation without a usable
+ * memory just opens with its default again.
+ */
+export function migrateTurnMemory(doc: unknown): Record<string, TurnSetup> {
+  if (typeof doc !== 'object' || doc === null || Array.isArray(doc)) {
+    return {};
+  }
+
+  const out: Record<string, TurnSetup> = {};
+  const isNumber = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+
+  for (const [rotation, raw] of Object.entries(doc as Record<string, unknown>)) {
+    if (typeof raw !== 'object' || raw === null) {
+      continue;
+    }
+    const r = raw as Record<string, unknown>;
+
+    if (!isNumber(r.altitudeFt) || !isNumber(r.depthFt) || !isNumber(r.offsetFt) || !isNumber(r.duration)) {
+      continue;
+    }
+    out[rotation] = {
+      altitudeFt: limitedNumber(r.altitudeFt, 0, LIMITS.manoeuvreAltitudeFt),
+      depthFt: limitedNumber(r.depthFt, 0, LIMITS.manoeuvreDepthFt),
+      offsetFt: limitedNumber(r.offsetFt, 0, LIMITS.manoeuvreOffsetFt),
+      duration: limitedNumber(r.duration, 0, LIMITS.manoeuvreDurationS)
+    };
+  }
+
+  return out;
 }
 
 function booleanOr(value: unknown, fallback: boolean): boolean {

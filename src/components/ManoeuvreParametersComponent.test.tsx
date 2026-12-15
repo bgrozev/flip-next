@@ -4,7 +4,7 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppStateProvider } from '../hooks/useAppState';
-import { DEFAULT_MANOEUVRE_PARAMS } from '../core/model';
+import { DEFAULT_MANOEUVRE_PARAMS, ROTATION_DEFAULTS } from '../core/model';
 import { ManoeuvreParams } from '../types';
 
 import ManoeuvreParametersComponent from './ManoeuvreParametersComponent';
@@ -100,8 +100,8 @@ describe('ManoeuvreParametersComponent — rotation', () => {
     );
   });
 
-  // A depth a 270 was happy with may be one a 90 cannot start from, so the
-  // rotation change pulls both into the new turn's range.
+  // A rotation with no sample and no memory keeps the numbers it had, so
+  // they are pulled into the new turn's range.
   it('clamps depth and offset into the new turn’s range', () => {
     const { onParamsChange } = renderPanel({
       rotationDeg: 450,
@@ -109,13 +109,23 @@ describe('ManoeuvreParametersComponent — rotation', () => {
       offsetFt: 900
     });
 
-    fireEvent.click(screen.getByRole('button', { name: '90°' }));
+    fireEvent.click(screen.getByRole('button', { name: '135°' }));
 
     const written = onParamsChange.mock.calls.at(-1)![0] as ManoeuvreParams;
 
-    expect(written.rotationDeg).toBe(90);
+    expect(written.rotationDeg).toBe(135);
     expect(written.depthFt).toBeLessThanOrEqual(1200);
     expect(written.offsetFt).toBeLessThanOrEqual(900);
+  });
+
+  it('opens a sampled rotation the way its sample flew it', () => {
+    const { onParamsChange } = renderPanel({ rotationDeg: 270, turnDirection: 'right' });
+
+    fireEvent.click(screen.getByRole('button', { name: '450°' }));
+
+    expect(onParamsChange).toHaveBeenLastCalledWith({
+      turnDirection: 'right', rotationDeg: 450, ...ROTATION_DEFAULTS[450]
+    });
   });
 });
 

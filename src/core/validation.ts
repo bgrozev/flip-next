@@ -29,10 +29,10 @@ export const LIMITS = {
    */
   manoeuvreOffsetFt: { min: -3000, max: 3000 },
   /**
-   * Degrees rotated onto final. Excludes 0 and 360, where the entry heading
-   * equals the final heading and the turn has no radius to solve for.
+   * Degrees rotated onto final. Up to 810, the largest turn the sample
+   * library holds.
    */
-  manoeuvreRotationDeg: { min: 15, max: 540 },
+  manoeuvreRotationDeg: { min: 15, max: 810 },
   /** Manoeuvre initiation altitude (ft) */
   manoeuvreAltitudeFt: { min: 100, max: 5000 },
   /** Manoeuvre duration (s) */
