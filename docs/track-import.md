@@ -99,6 +99,14 @@ The code is split as follows:
   - A damaged source is dropped on load and the track survives; only re-editing is lost.
 - The old "import a pre-trimmed file" path and its separate Mirror checkbox are gone; mirroring is in the dialog. `util/csv.extractPathFromCsv` and `convertFromGnss` are now used only by their own tests and could be deleted.
 
+### The Manoeuvre panel
+
+- **Two choices: Parameters and GPS track** (was Parameters / Track / Samples; owner named them). A built-in sample is a recorded turn that ships with the app, so it shares one menu with the pilot's own: *My turns* (imported; edit and delete on the row) above *Examples*. The stored config still says `track` or `samples`; only the panel changed.
+- **One left/right toggle** for both choices, the same `DirectionSwitch`; for a recorded turn it is `mirrorManoeuvre`, as Shift+X. The start height is labelled *Altitude* in both.
+- **Import a GPS track** is a button in the GPS track view, and a file dropped anywhere on the panel is imported, in either view. User-facing text says "GPS track", never the logger's brand (owner's call). The Export button keeps "FlySight 2": it names a file format.
+- **"Save current manoeuvre" is gone.** It saved whatever was showing, wind correction applied, as a track: an older idea that read as a second import.
+- Switching to GPS track goes back to the pilot's own turn last selected, else the example last selected, else the first example. Deleting the selected turn falls back to the first example.
+
 ### Display
 
 - **Both speeds use the descent-rate unit** (owner's call), so they share one axis, as FlySight Viewer does. Altitude uses the altitude unit. The descent-rate setting is really a "canopy speed" unit; renaming it is for later.

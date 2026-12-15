@@ -423,7 +423,7 @@ export default function TrackImportDialog({ input, onClose, onSave }: TrackImpor
             {coarse && (
               <Alert severity="warning">
                 This track has one fix every {sampleIntervalS(samples).toFixed(1)} s. A turn lasts a few
-                seconds, so its shape will be rough. FlySight records five a second.
+                seconds, so its shape will be rough. Five fixes a second or more is best.
               </Alert>
             )}
 

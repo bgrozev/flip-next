@@ -120,20 +120,19 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
   {
     id: 'manoeuvre',
     title: 'Manoeuvre',
-    summary: 'The turn onto final, from parameters, a track or a sample.',
+    summary: 'The turn onto final: from parameters, or from a GPS track.',
     panel: 'manoeuvre',
     blocks: [
       {
         kind: 'paragraph',
-        text: 'The manoeuvre is the turn that puts you on final approach. It can be described three ways, and they are interchangeable.'
+        text: 'The manoeuvre is the turn that puts you on final approach. It can be described two ways, and they are interchangeable.'
       },
       {
         kind: 'terms',
         items: [
           { term: 'Parameters', text: 'Describe the turn numerically: how much altitude it uses, how long it takes, how far it displaces you sideways and forwards, and which way it turns.' },
-          { term: 'Track', text: 'Use a real GPS track you flew, so the plan matches what you actually do. Drop in a whole FlySight jump: FliP finds the turns in it, at any altitude, lets you trim the one you want, and takes out the wind it was flown in. A turn flown up high is replayed as if its end — back in level flight — were the landing. Edit, under a saved track, opens the import again.' },
-          { term: 'Samples', text: 'Use one of the built-in example turns when you have no track of your own.' },
-          { term: 'Initiation altitude', text: 'Raises or lowers the altitude the turn begins at, without changing its shape. Applies to tracks and samples.' }
+          { term: 'GPS track', text: 'Use a turn that was flown: one of your own under My turns, or one of the Examples when you have none yet. Import a GPS track, or drop one anywhere on the panel — the whole jump is fine: FliP finds the turns in it, at any altitude, lets you trim the one you want, and takes out the wind it was flown in. A turn flown up high is replayed as if its end — back in level flight — were the landing. Edit, under one of your turns, opens the import again.' },
+          { term: 'Altitude', text: 'For a recorded turn, raises or lowers the altitude it begins at, without changing its shape.' }
         ]
       },
       {

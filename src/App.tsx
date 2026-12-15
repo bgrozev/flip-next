@@ -886,7 +886,6 @@ function DashboardContent() {
       <ManoeuvreComponent
         manoeuvreConfig={manoeuvreConfig}
         onConfigChange={setManoeuvreConfig}
-        manoeuvreToSave={paths.corrected.filter(point => point.properties.phase === 'manoeuvre')}
       />
     );
   } else if (activePanel === 'pattern') {

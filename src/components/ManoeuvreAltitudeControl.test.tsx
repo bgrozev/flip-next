@@ -42,7 +42,7 @@ const sample = (offset?: number): ManoeuvreConfig => ({
   ...offset === undefined ? {} : { initiationAltitudeOffset: offset }
 });
 
-const field = () => screen.queryByLabelText('Initiation altitude') as HTMLInputElement | null;
+const field = () => screen.queryByLabelText('Altitude') as HTMLInputElement | null;
 
 describe('ManoeuvreAltitudeControl', () => {
   beforeEach(() => {

@@ -538,7 +538,8 @@ worked example, and every case above is now pinned by a component test.
 | App | `App.tsx` | Main orchestrator, path derivation, navigation |
 | MapComponent | `components/MapComponent.tsx` | Google Maps: paths, tooltips, drag handles, stations, winds indicator |
 | PatternComponent | `components/PatternComponent.tsx` | Landing pattern parameters UI |
-| ManoeuvreComponent | `components/ManoeuvreComponent.tsx` | Manoeuvre source selection (params/track/samples) |
+| ManoeuvreComponent | `components/ManoeuvreComponent.tsx` | The turn: Parameters or GPS track; owns GPS-track import and drop |
+| ManoeuvreRecordedComponent | `components/ManoeuvreRecordedComponent.tsx` | One menu of My turns + Examples, left/right, altitude |
 | TargetComponent | `components/TargetComponent.tsx` | The Location panel: hero card + place picker |
 | LocationHero | `components/LocationHero.tsx` | The active place, at the top of the Location panel |
 | PlacePicker | `components/PlacePicker.tsx` | One searchable list: saved places, dropzones, geocoder hits |

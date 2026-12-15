@@ -79,7 +79,7 @@ export default function ManoeuvreAltitudeControl({
       <Divider />
       <Stack spacing={1}>
         <NumberField
-          label="Initiation altitude"
+          label="Altitude"
           title="Where the recorded turn starts. Moving it scales the track; the shape is the one that was flown."
           value={Number(inputVal)}
           unit={altitudeLabel}
