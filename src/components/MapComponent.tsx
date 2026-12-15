@@ -53,6 +53,8 @@ interface MapComponentProps {
   pathFlown?: FlightPath;
   /** Leave out the turn's illustrative shape (see FlightPathsLayer). */
   hideManoeuvreShape?: boolean;
+  /** The turn is drawn from numbers; its inner points are not interactive. */
+  illustratedManoeuvre?: boolean;
   settings: Settings;
   /** Point hover tooltips exist at all (nerd mode's `pointTooltips`). */
   pointTooltips?: boolean;
@@ -121,6 +123,7 @@ function MapComponent({
   pathB,
   pathFlown,
   hideManoeuvreShape = false,
+  illustratedManoeuvre = false,
   settings,
   pointTooltips = false,
   courses = [],
@@ -164,6 +167,7 @@ function MapComponent({
           pathB={pathB}
           pathFlown={pathFlown}
           hideManoeuvreShape={hideManoeuvreShape}
+          illustratedManoeuvre={illustratedManoeuvre}
           showPreWind={showPreWind}
           showPoms={showPoms}
           showPomAltitudes={showPomAltitudes}

@@ -303,12 +303,16 @@ function InteractivePoint({ point, pointIndex, path, manoeuvreInitTime, pathStat
 
   return (
     <>
-      {/* Visible circle (POM marker) */}
-      <MapCircle
-        center={point}
-        {...style}
-        radius={meters(POM_RADIUS_PX)}
-      />
+      {/* Visible circle (POM marker). Skipped when fully transparent: a
+          turn is hundreds of sample points, and an invisible map circle
+          for each one costs as much as a visible one. */}
+      {((style.fillOpacity ?? 1) > 0 || (style.strokeOpacity ?? 1) > 0) && (
+        <MapCircle
+          center={point}
+          {...style}
+          radius={meters(POM_RADIUS_PX)}
+        />
+      )}
       {/* Drift angle heading arrow (40m shaft + arrowhead barbs) */}
       {renderCrabArrow && (() => {
         const h = legStats!.heading;
@@ -388,6 +392,14 @@ export interface FlightPathsLayerProps {
    */
   hideManoeuvreShape?: boolean;
   /**
+   * The turn is drawn from numbers (a parametric turn), so the points
+   * between its start and its landing are a few hundred samples of a
+   * drawing, not places anything happens. They get no marker and no hover
+   * target even when the shape is drawn: a clickable map circle each made
+   * every pan and zoom stall.
+   */
+  illustratedManoeuvre?: boolean;
+  /**
    * Whether point tooltips exist at all (the `pointTooltips` feature —
    * nerd mode). Off, nothing on the path is hoverable: pattern points
    * used to be hoverable regardless of `showPomTooltips`, which is the
@@ -407,6 +419,7 @@ export default function FlightPathsLayer({
   showCrabArrow,
   pathFlown,
   hideManoeuvreShape = false,
+  illustratedManoeuvre = false,
   enableTooltips = false
 }: FlightPathsLayerProps) {
   const { formatAltitude, altitudeLabel, formatWindSpeed, windSpeedLabel } = useUnits();
@@ -447,7 +460,7 @@ export default function FlightPathsLayer({
 
   // A point that only exists to trace the turn's (illustrative) shape.
   const isShapePoint = (p: PointData) =>
-    hideManoeuvreShape && p.phase === 'manoeuvre' && !p.pom;
+    (hideManoeuvreShape || illustratedManoeuvre) && p.phase === 'manoeuvre' && !p.pom;
 
   return (
     <>

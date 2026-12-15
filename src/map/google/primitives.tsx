@@ -3,7 +3,7 @@
  * (polyline, circle, DOM overlay, drag handle).
  */
 import { CircleF, MarkerF, OverlayView, PolylineF } from '@react-google-maps/api';
-import React from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 
 import {
   MapCircleProps,
@@ -15,6 +15,43 @@ import {
 
 import { DOTTED_LINE_ICONS } from './mapConfig';
 
+/**
+ * The same reference for as long as the value has not changed.
+ *
+ * `@react-google-maps/api` pushes a prop into the map object whenever its
+ * REFERENCE changes (`setOptions`, `setPath`, `setCenter`, and listeners
+ * are re-bound for a new handler), and our callers build fresh objects on
+ * every render. A path is a few hundred points and a map holds hundreds of
+ * these, so re-pushing all of them for one changed setting is what made
+ * every edit sluggish. Comparison is by value, which is cheap next to a
+ * round trip through the Maps API.
+ */
+function useStable<T>(value: T, equal: (a: T, b: T) => boolean): T {
+  const ref = useRef(value);
+
+  if (!equal(ref.current, value)) {
+    ref.current = value;
+  }
+
+  return ref.current;
+}
+
+const samePoint = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) =>
+  a.lat === b.lat && a.lng === b.lng;
+
+const samePath = (a: { lat: number; lng: number }[], b: { lat: number; lng: number }[]) =>
+  a.length === b.length && a.every((p, i) => samePoint(p, b[i]));
+
+/** A handler whose identity never changes but which always calls the latest one. */
+function useLatest<A extends unknown[]>(handler: ((...args: A) => void) | undefined) {
+  const ref = useRef(handler);
+
+  ref.current = handler;
+  const stable = useCallback((...args: A) => ref.current?.(...args), []);
+
+  return handler ? stable : undefined;
+}
+
 export function MapPolyline({
   path,
   color,
@@ -24,7 +61,7 @@ export function MapPolyline({
   clickable = false,
   dotted = false
 }: MapPolylineProps) {
-  const options: google.maps.PolylineOptions = dotted
+  const options = useMemo<google.maps.PolylineOptions>(() => (dotted
     ? {
       strokeColor: color,
       strokeOpacity: 0,
@@ -39,9 +76,10 @@ export function MapPolyline({
       strokeWeight: weight,
       zIndex,
       clickable
-    };
+    }), [dotted, color, opacity, weight, zIndex, clickable]);
+  const stablePath = useStable(path, samePath);
 
-  return <PolylineF path={path} options={options} />;
+  return <PolylineF path={stablePath} options={options} />;
 }
 
 export function MapCircle({
@@ -58,7 +96,7 @@ export function MapCircle({
   onMouseOver,
   onMouseOut
 }: MapCircleProps) {
-  const options: google.maps.CircleOptions = {
+  const options = useMemo<google.maps.CircleOptions>(() => ({
     radius,
     fillColor,
     fillOpacity,
@@ -67,15 +105,16 @@ export function MapCircle({
     strokeWeight,
     zIndex,
     clickable
-  };
+  }), [radius, fillColor, fillOpacity, strokeColor, strokeOpacity, strokeWeight, zIndex, clickable]);
+  const stableCenter = useStable(center, samePoint);
 
   return (
     <CircleF
-      center={center}
+      center={stableCenter}
       options={options}
-      onClick={onClick}
-      onMouseOver={onMouseOver}
-      onMouseOut={onMouseOut}
+      onClick={useLatest(onClick)}
+      onMouseOver={useLatest(onMouseOver)}
+      onMouseOut={useLatest(onMouseOut)}
     />
   );
 }

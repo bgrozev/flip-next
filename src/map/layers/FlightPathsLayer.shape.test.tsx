@@ -115,3 +115,64 @@ describe('FlightPathsLayer marker size', () => {
     expect(out / inn).toBeCloseTo(16, 5);
   });
 });
+
+describe('FlightPathsLayer circles', () => {
+  it('creates no map circle for a point that is neither visible nor hoverable', () => {
+    circles.length = 0;
+    lines.length = 0;
+    render(
+      <AppStateProvider>
+        <MapViewContext.Provider value={{ zoom: 18 }}>
+          <FlightPathsLayer
+            pathA={path}
+            pathB={path}
+            showPreWind
+            showPoms
+            showPomAltitudes={false}
+            showPomTooltips={false}
+            highlightCorrespondingPoints={false}
+            showCrabArrow={false}
+            enableTooltips={false}
+            hideManoeuvreShape={false}
+          />
+        </MapViewContext.Provider>
+      </AppStateProvider>
+    );
+
+    // Five points per path, three of them POMs: only those get a circle.
+    expect(circles).toHaveLength(6);
+  });
+});
+
+describe('FlightPathsLayer illustrated turn', () => {
+  it('gives the turn drawing no markers or hover targets between its two ends', () => {
+    circles.length = 0;
+    lines.length = 0;
+    render(
+      <AppStateProvider>
+        <MapViewContext.Provider value={{ zoom: 18 }}>
+          <FlightPathsLayer
+            pathA={path}
+            pathB={path}
+            showPreWind
+            showPoms
+            showPomAltitudes={false}
+            showPomTooltips
+            highlightCorrespondingPoints={false}
+            showCrabArrow={false}
+            enableTooltips
+            illustratedManoeuvre
+          />
+        </MapViewContext.Provider>
+      </AppStateProvider>
+    );
+
+    const at = (lat: number) => circles.filter(c => (c.center as { lat: number }).lat === lat).length;
+
+    // The turn is still drawn...
+    expect(manoeuvreLines().length).toBe(2);
+    // ...but its in-between point is not interactive; its ends still are.
+    expect(at(28.201)).toBe(0);
+    expect(at(28.200)).toBeGreaterThan(0);
+  });
+});
