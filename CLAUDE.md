@@ -93,7 +93,7 @@ switch never silently changes the path math; unlike mode defaults the
 gate ignores `flip.settings.touched`. Behind it: manual wind entry
 (Unlock / Invert / Reset), both exports, pattern-point hover tooltips
 (`pointTooltips` — POM hover used to ignore its setting), the Location
-panel's numeric final-heading field (`headingField`), and nine
+panel's numeric final-heading field (`headingField`), and the
 settings including interpolation, leg straightening and the map
 provider. The wind source/model dropdowns are nerd-only too, but their
 *values* are deliberately not masked — the comparison table lets any user
@@ -116,9 +116,14 @@ side is what makes flipping left/right mirror the turn; the absolute
 convention is not merely unintuitive but unflyable, since a turn cannot
 start across its own final line and still arrive on it.
 
-**The drawn curve is an ILLUSTRATION**, and the panel says so. The numbers
-fix where the turn starts and how far it goes; they say nothing about its
-shape, and a real canopy turn is not a circle. `solveManoeuvre()` draws it
+**The turn's curve is never drawn.** The numbers fix where the turn starts
+and how far it goes; they say nothing about its shape, and a real canopy
+turn is not a circle — a drawn curve read as a ground track. The map shows
+the turn hint instead (an arrow at the initiation point, the rotation, and
+depth and offset), and `FlightPathsLayer`'s `hideManoeuvreShape` leaves out
+the turn's points but its two POMs. (A nerd setting, "Draw turn shape", used
+to bring the curve back; it was removed.) The curve is still COMPUTED: it
+carries the turn's time and altitude profile into the wind correction. `solveManoeuvre()` draws it
 at a nominal 200 ft radius and takes up the slack with straight legs: the
 turn is cut at every heading at a right angle to final, and a straight may
 be inserted at each joint as well as at both ends. Those directions are the

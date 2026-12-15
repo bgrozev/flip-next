@@ -3,8 +3,7 @@ import {
   Stack,
   ToggleButton,
   ToggleButtonGroup,
-  Tooltip,
-  Typography
+  Tooltip
 } from '@mui/material';
 import React, { useEffect, useMemo, useState } from 'react';
 
@@ -206,14 +205,6 @@ export default function ManoeuvreParametersComponent({
         </Alert>
       )}
 
-      {/* The numbers fix where the turn starts and how far it goes; they do
-          not describe its shape, and a real canopy turn is not a circle.
-          Saying so here is the difference between a drawing and a claim. */}
-      <Typography variant="caption" color="text.secondary">
-        The turn drawn on the map is an illustration. Depth and offset place
-        the point where you start it; the curve between there and the target
-        is drawn at a nominal radius, not the path your canopy will fly.
-      </Typography>
     </Stack>
   );
 }
